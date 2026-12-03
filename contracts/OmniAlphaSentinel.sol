@@ -8,6 +8,13 @@ pragma solidity ^0.8.24;
  *         Uses block.timestamp cooldowns (NOT block counts) for Base Sepolia 200ms block compatibility.
  */
 interface ISystemContract {
+    struct CallbackConfiguration_V_1_0 {
+        uint256 chainId;
+        address recipient;
+        uint64 gasLimit;
+        bytes payload;
+    }
+
     function subscribe(
         uint256 chain_id,
         address _contract,
@@ -16,6 +23,8 @@ interface ISystemContract {
         uint256 topic_2,
         uint256 topic_3
     ) external;
+
+    function requestCallbackV_1_0(CallbackConfiguration_V_1_0 memory config_) external;
 }
 
 struct LogRecord {
@@ -34,8 +43,7 @@ struct LogRecord {
 }
 
 contract OmniAlphaSentinel {
-    uint256 public constant BASE_SEPOLIA_CHAIN_ID = 84532;
-    uint256 public constant CALLBACK_GAS_LIMIT = 400_000;
+    uint256 public constant CALLBACK_GAS_LIMIT = 1_000_000;
     uint256 public constant REACTIVE_IGNORE = 0xa65f96fc951c35ead38878e0f0b7a3c744a6f5ccc1476b313353ce31712313ad;
 
     // PoolTelemetry(address indexed pool, uint256 reserveDropBps, uint256 washScore, uint256 il24hBps, uint256 observedAt)
@@ -43,6 +51,7 @@ contract OmniAlphaSentinel {
         keccak256("PoolTelemetry(address,uint256,uint256,uint256,uint256)")
     );
 
+    uint256 public immutable originChainId;
     address public immutable owner;
     ISystemContract public immutable service;
     address public immutable originEmitter;
@@ -74,10 +83,12 @@ contract OmniAlphaSentinel {
     );
 
     constructor(
+        uint256 _originChainId,
         address _service,
         address _originEmitter,
         address _callbackReceiver
     ) payable {
+        originChainId = _originChainId;
         owner = msg.sender;
         service = ISystemContract(_service);
         originEmitter = _originEmitter;
@@ -99,7 +110,7 @@ contract OmniAlphaSentinel {
     function activateSubscription() external {
         require(msg.sender == owner, "ONLY_OWNER");
         service.subscribe(
-            BASE_SEPOLIA_CHAIN_ID,
+            originChainId,
             originEmitter,
             POOL_TELEMETRY_TOPIC0,
             REACTIVE_IGNORE,
@@ -110,10 +121,10 @@ contract OmniAlphaSentinel {
 
     /**
      * @notice Executed automatically by Reactive Omni nodes (~1s CometBFT finality)
-     *         when PoolTelemetry is emitted on Base Sepolia.
+     *         when PoolTelemetry is emitted on the origin chain (Ethereum Sepolia / Base Sepolia).
      */
     function react(LogRecord calldata log) external {
-        require(log.chain_id == BASE_SEPOLIA_CHAIN_ID, "WRONG_ORIGIN_CHAIN");
+        require(log.chain_id == originChainId, "WRONG_ORIGIN_CHAIN");
         require(log._contract == originEmitter, "WRONG_ORIGIN_CONTRACT");
         require(log.topic_0 == POOL_TELEMETRY_TOPIC0, "WRONG_TOPIC");
 
@@ -147,7 +158,15 @@ contract OmniAlphaSentinel {
                 observedAt
             );
 
-            emit Callback(BASE_SEPOLIA_CHAIN_ID, callbackReceiver, uint64(CALLBACK_GAS_LIMIT), payload);
+            service.requestCallbackV_1_0(
+                ISystemContract.CallbackConfiguration_V_1_0({
+                    chainId: originChainId,
+                    recipient: callbackReceiver,
+                    gasLimit: uint64(CALLBACK_GAS_LIMIT),
+                    payload: payload
+                })
+            );
+            emit Callback(originChainId, callbackReceiver, uint64(CALLBACK_GAS_LIMIT), payload);
             emit SentinelEvaluated(pool, reserveDropBps, washScore, il24hBps, true, observedAt);
         } else {
             emit SentinelEvaluated(pool, reserveDropBps, washScore, il24hBps, false, observedAt);

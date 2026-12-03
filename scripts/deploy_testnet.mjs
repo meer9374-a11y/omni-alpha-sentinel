@@ -5,24 +5,21 @@ import { ethers } from '../../../node_modules/ethers/lib.esm/index.js';
 const baseDir = path.resolve(import.meta.dirname, '..');
 const envFile = path.join(baseDir, '.env.testnet');
 
-const BASE_RPC = 'https://sepolia.base.org';
+const ORIGIN_CHAIN_ID = 11155111; // Ethereum Sepolia
+const SEPOLIA_RPC = 'https://ethereum-sepolia-rpc.publicnode.com';
 const LASNA_RPC = 'https://lasna-rpc.rnk.dev/';
-const BASE_CALLBACK_PROXY = '0x476F44b11F5C942c58f4c8E3d0300E5710743585';
-const BASE_LREACT_FAUCET = '0x2afaFD298b23b62760711756088F75B7409f5967';
+const SEPOLIA_CALLBACK_PROXY = '0xAa14d9Cd0f788Ca23d11805986C1d8bd035D23b4';
+const SEPOLIA_LREACT_FAUCET = '0x9b9BB25f1A81078C544C829c5EB7822d747Cf434';
 const LASNA_SYSTEM_CONTRACT = '0x8888888888888888888888888888888888888888';
 
-function loadOrCreateKey() {
-  if (fs.existsSync(envFile)) {
-    const txt = fs.readFileSync(envFile, 'utf8');
-    const m = txt.match(/^TESTNET_PRIVATE_KEY=(0x[0-9a-fA-F]{64})$/m);
-    if (m) return m[1];
-  }
-  const w = ethers.Wallet.createRandom();
-  fs.writeFileSync(envFile, `TESTNET_PRIVATE_KEY=${w.privateKey}\nTESTNET_ADDRESS=${w.address}\n`, 'utf8');
-  return w.privateKey;
+function loadKey() {
+  const txt = fs.readFileSync(envFile, 'utf8');
+  const m = txt.match(/^TESTNET_PRIVATE_KEY=(0x[0-9a-fA-F]{64})$/m);
+  if (!m) throw new Error('TESTNET_PRIVATE_KEY missing in .env.testnet');
+  return m[1];
 }
 
-async function waitForLasnaBalance(lasnaProvider, addr, minWei, timeoutMs = 90000) {
+async function waitForLasnaBalance(lasnaProvider, addr, minWei, timeoutMs = 120000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const bal = await lasnaProvider.getBalance(addr);
@@ -33,68 +30,66 @@ async function waitForLasnaBalance(lasnaProvider, addr, minWei, timeoutMs = 9000
 }
 
 async function main() {
-  const pk = loadOrCreateKey();
-  const baseProvider = new ethers.JsonRpcProvider(BASE_RPC);
+  const pk = loadKey();
+  const originProvider = new ethers.JsonRpcProvider(SEPOLIA_RPC);
   const lasnaProvider = new ethers.JsonRpcProvider(LASNA_RPC);
-  const baseWallet = new ethers.Wallet(pk, baseProvider);
+  const originWallet = new ethers.Wallet(pk, originProvider);
   const lasnaWallet = new ethers.Wallet(pk, lasnaProvider);
 
-  const [baseBal, lasnaBal] = await Promise.all([
-    baseProvider.getBalance(baseWallet.address),
+  const [originBal, lasnaBal] = await Promise.all([
+    originProvider.getBalance(originWallet.address),
     lasnaProvider.getBalance(lasnaWallet.address)
   ]);
 
-  console.log(`DEPLOYER_ADDRESS=${baseWallet.address}`);
-  console.log(`BASE_SEPOLIA_ETH=${ethers.formatEther(baseBal)}`);
+  console.log(`DEPLOYER_ADDRESS=${originWallet.address}`);
+  console.log(`ETHEREUM_SEPOLIA_ETH=${ethers.formatEther(originBal)}`);
   console.log(`REACTIVE_LASNA_LREACT=${ethers.formatEther(lasnaBal)}`);
 
   if (process.argv.includes('--status')) return;
-
-  if (baseBal < ethers.parseEther('0.015')) {
-    console.log('NEED_BASE_SEPOLIA_ETH: Please fund deployer with >= 0.02 Base Sepolia ETH from a faucet.');
-    process.exit(2);
+  if (originBal < ethers.parseEther('0.02')) {
+    throw new Error('Need >= 0.02 Ethereum Sepolia ETH');
   }
 
   const receiverArt = JSON.parse(fs.readFileSync(path.join(baseDir, 'artifacts', 'AlphaGuardCallbackReceiver.json'), 'utf8'));
   const sentinelArt = JSON.parse(fs.readFileSync(path.join(baseDir, 'artifacts', 'OmniAlphaSentinel.json'), 'utf8'));
 
-  // 1. Deploy AlphaGuardCallbackReceiver on Base Sepolia (with 0.002 ETH for callback gas)
-  console.log('1) Deploying AlphaGuardCallbackReceiver on Base Sepolia...');
-  const ReceiverFactory = new ethers.ContractFactory(receiverArt.abi, receiverArt.bytecode, baseWallet);
-  const receiver = await ReceiverFactory.deploy(BASE_CALLBACK_PROXY, { value: ethers.parseEther('0.002') });
+  // 1. Deploy AlphaGuardCallbackReceiver on Ethereum Sepolia (with 0.005 ETH for callback gas)
+  console.log('1) Deploying AlphaGuardCallbackReceiver on Ethereum Sepolia...');
+  const ReceiverFactory = new ethers.ContractFactory(receiverArt.abi, receiverArt.bytecode, originWallet);
+  const receiver = await ReceiverFactory.deploy(SEPOLIA_CALLBACK_PROXY, { value: ethers.parseEther('0.005') });
   const receiverDeployTx = receiver.deploymentTransaction().hash;
   await receiver.waitForDeployment();
   const receiverAddr = await receiver.getAddress();
-  console.log(`BASE_RECEIVER_ADDR=${receiverAddr}`);
-  console.log(`BASE_RECEIVER_TX=${receiverDeployTx}`);
+  console.log(`SEPOLIA_RECEIVER_ADDR=${receiverAddr}`);
+  console.log(`SEPOLIA_RECEIVER_TX=${receiverDeployTx}`);
 
-  // 2. Acquire lREACT on Reactive Lasna via Base Sepolia Faucet Contract if needed
+  // 2. Acquire lREACT on Reactive Lasna via Ethereum Sepolia Faucet Contract (0.015 ETH -> 1.5 lREACT)
   let curLasnaBal = await lasnaProvider.getBalance(lasnaWallet.address);
   let faucetTxHash = null;
-  if (curLasnaBal < ethers.parseEther('0.4')) {
-    console.log('2) Requesting lREACT via Base Sepolia Faucet Contract (0.01 ETH -> 1.0 lREACT)...');
-    const faucet = new ethers.Contract(BASE_LREACT_FAUCET, ['function request(address receiver) payable'], baseWallet);
-    const fTx = await faucet.request(lasnaWallet.address, { value: ethers.parseEther('0.01') });
+  if (curLasnaBal < ethers.parseEther('0.5')) {
+    console.log('2) Requesting lREACT via Sepolia Faucet Contract (0.015 ETH -> 1.5 lREACT)...');
+    const faucet = new ethers.Contract(SEPOLIA_LREACT_FAUCET, ['function request(address receiver) payable'], originWallet);
+    const fTx = await faucet.request(lasnaWallet.address, { value: ethers.parseEther('0.015') });
     await fTx.wait();
     faucetTxHash = fTx.hash;
     console.log(`FAUCET_TX=${faucetTxHash}`);
-    curLasnaBal = await waitForLasnaBalance(lasnaProvider, lasnaWallet.address, ethers.parseEther('0.4'));
+    curLasnaBal = await waitForLasnaBalance(lasnaProvider, lasnaWallet.address, ethers.parseEther('0.5'));
     console.log(`LASNA_BAL_AFTER_FAUCET=${ethers.formatEther(curLasnaBal)}`);
   }
 
-  if (curLasnaBal < ethers.parseEther('0.2')) {
-    console.log('LASNA_LREACT_PENDING: lREACT not yet arrived on Lasna.');
-    process.exit(3);
+  if (curLasnaBal < ethers.parseEther('0.3')) {
+    throw new Error('lREACT balance did not arrive on Lasna within timeout');
   }
 
-  // 3. Deploy OmniAlphaSentinel on Reactive Lasna (with 0.3 lREACT funding)
+  // 3. Deploy OmniAlphaSentinel on Reactive Lasna (with 0.4 lREACT funding)
   console.log('3) Deploying OmniAlphaSentinel on Reactive Lasna...');
   const SentinelFactory = new ethers.ContractFactory(sentinelArt.abi, sentinelArt.bytecode, lasnaWallet);
   const sentinel = await SentinelFactory.deploy(
+    ORIGIN_CHAIN_ID,
     LASNA_SYSTEM_CONTRACT,
     receiverAddr,
     receiverAddr,
-    { value: ethers.parseEther('0.3') }
+    { value: ethers.parseEther('0.4') }
   );
   const sentinelDeployTx = sentinel.deploymentTransaction().hash;
   await sentinel.waitForDeployment();
@@ -108,38 +103,42 @@ async function main() {
   await subTx.wait();
   console.log(`LASNA_SUBSCRIBE_TX=${subTx.hash}`);
 
-  // 5. Emit origin PoolTelemetry risk event on Base Sepolia to trigger full cross-chain loop
-  console.log('5) Emitting origin PoolTelemetry breach event on Base Sepolia...');
-  const demoPool = '0x4200000000000000000000000000000000000006'; // WETH pool demo identifier
+  // 5. Emit origin PoolTelemetry risk event on Ethereum Sepolia to trigger full cross-chain loop
+  console.log('5) Emitting origin PoolTelemetry breach event on Ethereum Sepolia...');
+  const demoPool = '0x4200000000000000000000000000000000000006';
   const originTx = await receiver.publishTelemetry(demoPool, 920, 84, 610);
   const originReceipt = await originTx.wait();
-  console.log(`BASE_ORIGIN_EVENT_TX=${originTx.hash} (block ${originReceipt.blockNumber})`);
+  const originBlock = await originProvider.getBlock(originReceipt.blockNumber);
+  console.log(`SEPOLIA_ORIGIN_EVENT_TX=${originTx.hash} (block ${originReceipt.blockNumber}, ts ${originBlock.timestamp})`);
 
-  // 6. Wait up to 45s for PositionProtected callback event on Base Sepolia
-  console.log('6) Waiting for Reactive Omni cross-chain callback on Base Sepolia...');
+  // 6. Wait up to 90s for PositionProtected callback event on Ethereum Sepolia
+  console.log('6) Waiting for Reactive Omni cross-chain callback on Ethereum Sepolia...');
   let callbackTxHash = null;
+  let measuredLatencySec = null;
   const startWait = Date.now();
-  while (Date.now() - startWait < 45000) {
+  while (Date.now() - startWait < 90000) {
     const logs = await receiver.queryFilter(receiver.filters.PositionProtected(demoPool), originReceipt.blockNumber, 'latest');
     if (logs.length > 0) {
       callbackTxHash = logs[0].transactionHash;
-      console.log(`BASE_CALLBACK_TX=${callbackTxHash}`);
+      measuredLatencySec = Number(logs[0].args?.latencySeconds ?? 0);
+      console.log(`SEPOLIA_CALLBACK_TX=${callbackTxHash} (latencySeconds=${measuredLatencySec}s)`);
       break;
     }
-    await new Promise(r => setTimeout(r, 3000));
+    await new Promise(r => setTimeout(r, 4000));
   }
 
   const summary = {
     timestamp: new Date().toISOString(),
-    deployer: baseWallet.address,
-    baseSepolia: {
-      chainId: 84532,
-      callbackProxy: BASE_CALLBACK_PROXY,
+    deployer: originWallet.address,
+    ethereumSepolia: {
+      chainId: ORIGIN_CHAIN_ID,
+      callbackProxy: SEPOLIA_CALLBACK_PROXY,
       alphaGuardCallbackReceiver: receiverAddr,
       deployTx: receiverDeployTx,
       faucetTx: faucetTxHash,
       originTelemetryTx: originTx.hash,
-      callbackProtectionTx: callbackTxHash
+      callbackProtectionTx: callbackTxHash,
+      measuredLatencySeconds: measuredLatencySec
     },
     reactiveLasna: {
       chainId: 5318007,
