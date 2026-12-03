@@ -1,0 +1,246 @@
+{
+  "contractName": "AlphaGuardCallbackReceiver",
+  "sourceFile": "AlphaGuardCallbackReceiver.sol",
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "_callbackProxy",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "payable",
+      "type": "constructor"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "pool",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "reserveDropBps",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "washScore",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "il24hBps",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "observedAt",
+          "type": "uint256"
+        }
+      ],
+      "name": "PoolTelemetry",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "pool",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint8",
+          "name": "actionCode",
+          "type": "uint8"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "reserveDropBps",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "washScore",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "il24hBps",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "latencySeconds",
+          "type": "uint256"
+        }
+      ],
+      "name": "PositionProtected",
+      "type": "event"
+    },
+    {
+      "inputs": [],
+      "name": "callbackProxy",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "pool",
+          "type": "address"
+        },
+        {
+          "internalType": "uint8",
+          "name": "actionCode",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint256",
+          "name": "reserveDropBps",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "washScore",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "il24hBps",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "observedAt",
+          "type": "uint256"
+        }
+      ],
+      "name": "executeProtection",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "owner",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "name": "pay",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "poolStates",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "internalType": "uint8",
+          "name": "lastActionCode",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint256",
+          "name": "lastProtectedAt",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "protectionCount",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "pool",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "reserveDropBps",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "washScore",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "il24hBps",
+          "type": "uint256"
+        }
+      ],
+      "name": "publishTelemetry",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "stateMutability": "payable",
+      "type": "receive"
+    }
+  ],
+  "bytecode": "0x60c06040526040516106dd3803806106dd83398101604081905261002291610037565b336080526001600160a01b031660a052610064565b5f60208284031215610047575f80fd5b81516001600160a01b038116811461005d575f80fd5b9392505050565b60805160a0516106456100985f395f81816073015281816101b901526103a801525f818160e401526101eb01526106455ff3fe608060405260043610610057575f3560e01c80634cebc7da146100625780634e111a1c146100b25780638da5cb5b146100d3578063999db87714610106578063c290d69114610125578063de52228414610144575f80fd5b3661005e57005b5f80fd5b34801561006d575f80fd5b506100957f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b0390911681526020015b60405180910390f35b3480156100bd575f80fd5b506100d16100cc3660046104f8565b6101ae565b005b3480156100de575f80fd5b506100957f000000000000000000000000000000000000000000000000000000000000000081565b348015610111575f80fd5b506100d1610120366004610562565b610345565b348015610130575f80fd5b506100d161013f366004610598565b61039d565b34801561014f575f80fd5b5061018a61015e3660046105af565b5f6020819052908152604090208054600182015460029092015460ff8083169361010090930416919084565b60408051941515855260ff90931660208501529183015260608201526080016100a9565b336001600160a01b037f000000000000000000000000000000000000000000000000000000000000000016148061020d5750336001600160a01b037f000000000000000000000000000000000000000000000000000000000000000016145b6102565760405162461bcd60e51b8152602060048201526015602482015274554e415554484f52495a45445f43414c4c4241434b60581b60448201526064015b60405180910390fd5b6001600160a01b0386165f908152602081905260409020600160ff8716148061028257508560ff166002145b815461ffff191690151561ff0019161761010060ff881602178155426001808301919091556002820180545f906102ba9084906105e3565b925050819055505f824210156102d0575f6102da565b6102da83426105fc565b6040805160ff8a1681526020810189905290810187905260608101869052608081018290529091506001600160a01b038916907fa420c6c877b4f09734e45751b04d6d4b3794b904b821df43bab24452f69f4e939060a00160405180910390a2505050505050505050565b60408051848152602081018490529081018290524260608201526001600160a01b038516907fd482fbecc4e864eed08f8807f9c8b4ca773f77dced381fbb8f257e707547f6909060800160405180910390a250505050565b336001600160a01b037f0000000000000000000000000000000000000000000000000000000000000000161461040b5760405162461bcd60e51b81526020600482015260136024820152724f4e4c595f43414c4c4241434b5f50524f585960681b604482015260640161024d565b804710156104505760405162461bcd60e51b8152602060048201526012602482015271494e53554646494349454e545f46554e445360701b604482015260640161024d565b80156104da576040515f90339083908381818185875af1925050503d805f8114610495576040519150601f19603f3d011682016040523d82523d5f602084013e61049a565b606091505b50509050806104d85760405162461bcd60e51b815260206004820152600a60248201526914105657d1905253115160b21b604482015260640161024d565b505b50565b80356001600160a01b03811681146104f3575f80fd5b919050565b5f805f805f805f60e0888a03121561050e575f80fd5b610517886104dd565b9650610525602089016104dd565b9550604088013560ff8116811461053a575f80fd5b969995985095966060810135965060808101359560a0820135955060c0909101359350915050565b5f805f8060808587031215610575575f80fd5b61057e856104dd565b966020860135965060408601359560600135945092505050565b5f602082840312156105a8575f80fd5b5035919050565b5f602082840312156105bf575f80fd5b6105c8826104dd565b9392505050565b634e487b7160e01b5f52601160045260245ffd5b808201808211156105f6576105f66105cf565b92915050565b818103818111156105f6576105f66105cf56fea264697066735822122038f200fea5bfbdf13931d9c796a71d471bc9578b0a65a8ecfd5de71fbac0797764736f6c63430008180033"
+}
